@@ -36,6 +36,17 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Garis pemisah vertikal halus di setiap kolom pada seluruh tabel */
+@layer base {
+  table th:not(:last-child) {
+    border-right: 1px solid rgba(226, 232, 240, 0.85);
+  }
+
+  table td:not(:last-child) {
+    border-right: 1px solid #f1f5f9;
+  }
+}
+
 /* Sentuhan halus motif batik/gunungan Klaten khusus panel samping halaman /login */
 .login-heritage-panel {
   background-color: #0f2942;

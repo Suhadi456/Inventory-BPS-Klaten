@@ -489,7 +489,7 @@ function BarangPageContent() {
                 <th className="px-4 py-3.5 text-right">Sisa Stok</th>
                 <th className="px-4 py-3.5">Status</th>
                 <th className="w-40 px-4 py-3.5 text-center">Aksi Stok</th>
-                <th className="w-32 border-l border-slate-200/70 px-5 py-3.5 text-center">
+                <th className="w-32 px-5 py-3.5 text-center">
                   Kelola
                 </th>
               </tr>
@@ -593,7 +593,7 @@ function BarangPageContent() {
                           </button>
                         </div>
                       </td>
-                      <td className="border-l border-slate-100 px-5 py-3.5 align-top">
+                      <td className="px-5 py-3.5 align-top">
                         <div className="mx-auto flex w-24 flex-col gap-2">
                           <button
                             type="button"
