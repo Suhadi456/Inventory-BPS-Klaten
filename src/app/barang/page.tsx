@@ -478,9 +478,9 @@ function BarangPageContent() {
           )}
         </div>
 
-        {/* Tampilan Tabel Khusus Tablet & Desktop dengan Aksi Vertikal Ringkas */}
+        {/* Tampilan Tabel Khusus Tablet & Desktop dengan Kolom Aksi Stok & Kelola Terpisah */}
         <div className="hidden overflow-x-auto md:block">
-          <table className="w-full min-w-[700px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[820px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
                 <th className="px-5 py-3.5">Kode</th>
@@ -488,14 +488,17 @@ function BarangPageContent() {
                 <th className="px-4 py-3.5">Kategori</th>
                 <th className="px-4 py-3.5 text-right">Sisa Stok</th>
                 <th className="px-4 py-3.5">Status</th>
-                <th className="w-36 px-5 py-3.5 text-center">Aksi</th>
+                <th className="w-40 px-4 py-3.5 text-center">Aksi Stok</th>
+                <th className="w-32 border-l border-slate-200/70 px-5 py-3.5 text-center">
+                  Kelola
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredBarang.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="px-5 py-12 text-center text-sm text-slate-400"
                   >
                     Tidak ada barang yang cocok dengan filter pencarian.
@@ -512,12 +515,12 @@ function BarangPageContent() {
                       key={item.id}
                       className="transition-colors hover:bg-slate-50/70"
                     >
-                      <td className="whitespace-nowrap px-5 py-3.5 align-top">
+                      <td className="whitespace-nowrap px-5 py-4 align-top">
                         <span className="font-mono-code rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
                           {item.kode_barang}
                         </span>
                       </td>
-                      <td className="min-w-[220px] px-4 py-3.5 align-top">
+                      <td className="min-w-[220px] px-4 py-4 align-top">
                         <p className="font-semibold text-slate-900">
                           {item.nama_barang}
                         </p>
@@ -531,10 +534,10 @@ function BarangPageContent() {
                           <span>Diperbarui {formatDateTimeID(item.updated_at)}</span>
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 align-top text-xs font-medium text-slate-600">
+                      <td className="whitespace-nowrap px-4 py-4 align-top text-xs font-medium text-slate-600">
                         {item.kategori_nama}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 align-top text-right tabular-nums">
+                      <td className="whitespace-nowrap px-4 py-4 align-top text-right tabular-nums">
                         <p>
                           <span
                             className={`text-base font-bold ${
@@ -555,16 +558,16 @@ function BarangPageContent() {
                           Min. {formatNumber(item.stok_minimum)} {item.satuan}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 align-top">
+                      <td className="whitespace-nowrap px-4 py-4 align-top">
                         <StockStatusBadge status={status} />
                       </td>
-                      <td className="px-5 py-3 align-top">
-                        <div className="mx-auto flex w-28 flex-col gap-1">
+                      <td className="px-4 py-3.5 align-top">
+                        <div className="mx-auto flex w-32 flex-col gap-2">
                           <button
                             type="button"
                             onClick={() => openQuickMasuk(item)}
                             title="Tambah stok (barang masuk)"
-                            className="inline-flex w-full items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
+                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
                           >
                             <ArrowDownToLine className="h-3.5 w-3.5" />
                             + Stok
@@ -574,7 +577,7 @@ function BarangPageContent() {
                             disabled={item.stok_sekarang <= 0}
                             onClick={() => openQuickKeluar(item)}
                             title="Kurangi stok (barang diambil)"
-                            className="inline-flex w-full items-center justify-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
+                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <ArrowUpFromLine className="h-3.5 w-3.5" />
                             - Keluar
@@ -583,33 +586,35 @@ function BarangPageContent() {
                             type="button"
                             onClick={() => openOpnameModal(item)}
                             title="Koreksi stok fisik (rusak, hilang, atau selisih)"
-                            className="inline-flex w-full items-center justify-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100"
+                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100"
                           >
                             <ClipboardEdit className="h-3.5 w-3.5" />
                             Koreksi
                           </button>
-                          <div className="grid grid-cols-2 gap-1 pt-0.5">
-                            <button
-                              type="button"
-                              onClick={() => openEditModal(item)}
-                              title="Edit info barang"
-                              aria-label={`Edit ${item.nama_barang}`}
-                              className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
-                            >
-                              <Edit3 className="h-3 w-3" />
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget(item)}
-                              title="Hapus barang"
-                              aria-label={`Hapus ${item.nama_barang}`}
-                              className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                              Hapus
-                            </button>
-                          </div>
+                        </div>
+                      </td>
+                      <td className="border-l border-slate-100 px-5 py-3.5 align-top">
+                        <div className="mx-auto flex w-24 flex-col gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(item)}
+                            title="Edit info barang"
+                            aria-label={`Edit ${item.nama_barang}`}
+                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(item)}
+                            title="Hapus barang"
+                            aria-label={`Hapus ${item.nama_barang}`}
+                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Hapus
+                          </button>
                         </div>
                       </td>
                     </tr>
