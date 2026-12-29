@@ -153,19 +153,90 @@ export default function MutasiPage() {
         </div>
       </div>
 
-      {/* Tabel Kronologis Audit Trail */}
+      {/* Riwayat Mutasi — Kartu Mobile & Tabel Desktop */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="border-b border-slate-200 px-5 py-3.5 text-xs font-medium text-slate-500">
+        <div className="border-b border-slate-200 px-4 py-3.5 text-xs font-medium text-slate-500 sm:px-5">
           Menampilkan <strong className="text-slate-900">{filteredLogs.length}</strong>{" "}
           catatan mutasi stok kronologis (terbaru di atas)
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[920px] border-collapse text-left text-sm">
+        {/* Kartu Khusus Mobile */}
+        <div className="divide-y divide-slate-100 md:hidden">
+          {filteredLogs.length === 0 ? (
+            <div className="px-4 py-12 text-center text-sm text-slate-400">
+              Tidak ada riwayat mutasi untuk filter yang dipilih.
+            </div>
+          ) : (
+            filteredLogs.map((log) => {
+              const isPos = log.jumlah_perubahan > 0;
+              return (
+                <div key={log.id} className="space-y-2.5 p-4">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold leading-snug text-slate-900">
+                        {log.nama_barang}
+                      </p>
+                      <p className="font-mono-code mt-0.5 text-[11px] text-slate-500">
+                        {log.kode_barang} • {formatDateTimeID(log.created_at)}
+                      </p>
+                    </div>
+                    <div className="shrink-0">
+                      <MutasiBadge jenis={log.jenis_mutasi} />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs tabular-nums">
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="text-slate-500">
+                        {formatNumber(log.stok_sebelum)}
+                      </span>
+                      <ArrowRight className="h-3 w-3 text-slate-400" />
+                      <span
+                        className={`font-mono-code rounded px-1.5 py-0.5 font-bold ${
+                          log.jenis_mutasi === "penyesuaian_manual"
+                            ? "bg-amber-100 text-amber-800"
+                            : isPos
+                              ? "bg-emerald-100 text-emerald-700"
+                              : "bg-red-100 text-red-700"
+                        }`}
+                      >
+                        {isPos
+                          ? `+${formatNumber(log.jumlah_perubahan)}`
+                          : formatNumber(log.jumlah_perubahan)}
+                      </span>
+                      <ArrowRight className="h-3 w-3 text-slate-400" />
+                      <span className="font-bold text-slate-900">
+                        {formatNumber(log.stok_sesudah)} {log.satuan}
+                      </span>
+                    </div>
+                    {log.referensi_dokumen && (
+                      <span className="font-mono-code rounded bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200">
+                        {log.referensi_dokumen}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="text-xs leading-relaxed text-slate-600">
+                    <p>{log.alasan || "-"}</p>
+                    {log.created_by_nama && (
+                      <p className="mt-0.5 text-[11px] text-slate-400">
+                        Oleh: {log.created_by_nama}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Tabel Khusus Tablet & Desktop */}
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full min-w-[880px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
                 <th className="px-5 py-3.5">Waktu</th>
-                <th className="px-4 py-3.5">Barang</th>
+                <th className="min-w-[210px] px-4 py-3.5">Barang</th>
                 <th className="px-4 py-3.5">Jenis Mutasi</th>
                 <th className="px-4 py-3.5">Alur Stok (Sebelum &rarr; Sesudah)</th>
                 <th className="px-4 py-3.5">Referensi</th>
@@ -193,7 +264,7 @@ export default function MutasiPage() {
                       <td className="whitespace-nowrap px-5 py-3.5 text-xs text-slate-500 tabular-nums">
                         {formatDateTimeID(log.created_at)}
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td className="min-w-[210px] px-4 py-3.5">
                         <p className="font-semibold text-slate-900">
                           {log.nama_barang}
                         </p>
