@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { isDatabaseConfigured } from "@/lib/session";
 import { ToastProvider } from "@/context/ToastContext";
 import { InventoryProvider } from "@/context/InventoryContext";
 import AppShell from "@/components/AppShell";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: {
@@ -23,13 +25,13 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const supabaseReady = isSupabaseConfigured();
+  const dbReady = isDatabaseConfigured();
 
   return (
     <html lang="id">
       <body className="min-h-dvh bg-[#F8FAFC] text-slate-900">
         <ToastProvider>
-          <InventoryProvider supabaseReady={supabaseReady}>
+          <InventoryProvider dbReady={dbReady}>
             <AppShell>{children}</AppShell>
           </InventoryProvider>
         </ToastProvider>

@@ -1,17 +1,26 @@
 -- ============================================================================
--- SKEMA DATABASE SUPABASE (PostgreSQL + RLS Ketat + RPC Atomik)
--- Aplikasi : Sistem Persediaan Barang — BPS Kabupaten Klaten
--- Model Akses : 1 Role (Admin / Pengelola Terautentikasi — Tanpa Akses Publik)
+-- SKEMA DATABASE NEON POSTGRESQL — SISTEM PERSEDIAAN BARANG BPS KAB. KLATEN
 -- ============================================================================
--- Jalankan seluruh skrip ini di Supabase SQL Editor (Project baru).
--- Setelah selesai, lanjutkan dengan menjalankan supabase/seed.sql.
+-- CARA PENGGUNAAN:
+-- 1. Buka Neon Console -> SQL Editor pada project inventory-bps-klaten.
+-- 2. Salin dan jalankan seluruh isi file ini (db/schema.sql).
+-- 3. (Opsional untuk data awal) Jalankan isi file db/seed.sql.
+-- 4. Isi DATABASE_URL, AUTH_SECRET, ADMIN_EMAIL, dan ADMIN_PASSWORD di
+--    .env.local (lokal) atau Vercel -> Project Settings -> Environment Variables.
 -- ============================================================================
 
--- 1. TABEL PROFILES (Ekstensi auth.users untuk nama & jabatan pengelola)
-CREATE TABLE IF NOT EXISTS public.profiles (
-  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  nama_lengkap TEXT NOT NULL DEFAULT '',
-  jabatan TEXT NOT NULL DEFAULT 'Pengelola Persediaan — BPS Kab. Klaten',
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- 1. TABEL ADMIN_USERS (Opsional — untuk menambah lebih dari 1 akun Admin)
+--    Catatan: Akun admin utama juga bisa langsung dikonfigurasi lewat ENV
+--    ADMIN_EMAIL dan ADMIN_PASSWORD tanpa perlu mengisi tabel ini.
+CREATE TABLE IF NOT EXISTS public.admin_users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT NOT NULL UNIQUE,
+  nama_lengkap TEXT NOT NULL DEFAULT 'Admin Persediaan BPS',
+  jabatan TEXT NOT NULL DEFAULT 'Pengelola Persediaan — Subbag Umum',
+  password_hash TEXT NOT NULL,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -53,7 +62,7 @@ CREATE TABLE IF NOT EXISTS public.pengadaan (
   tanggal DATE NOT NULL DEFAULT CURRENT_DATE,
   id_supplier INT NOT NULL REFERENCES public.supplier(id) ON DELETE RESTRICT,
   catatan TEXT NOT NULL DEFAULT '',
-  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_by_email TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -74,7 +83,7 @@ CREATE TABLE IF NOT EXISTS public.barang_keluar (
   unit_penerima TEXT NOT NULL,
   nama_penerima TEXT NOT NULL,
   catatan TEXT NOT NULL DEFAULT '',
-  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_by_email TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -96,7 +105,8 @@ CREATE TABLE IF NOT EXISTS public.log_mutasi_stok (
   stok_sesudah INT NOT NULL CHECK (stok_sesudah >= 0),
   referensi_dokumen TEXT NOT NULL DEFAULT '',
   alasan TEXT NOT NULL DEFAULT '',
-  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_by_email TEXT,
+  created_by_nama TEXT NOT NULL DEFAULT 'Admin Persediaan',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -107,21 +117,25 @@ CREATE INDEX IF NOT EXISTS idx_barang_kategori ON public.barang(id_kategori);
 CREATE INDEX IF NOT EXISTS idx_barang_stok ON public.barang(stok_sekarang, stok_minimum);
 CREATE INDEX IF NOT EXISTS idx_pengadaan_tanggal ON public.pengadaan(tanggal DESC);
 CREATE INDEX IF NOT EXISTS idx_detail_pengadaan_header ON public.detail_pengadaan(id_pengadaan);
+CREATE INDEX IF NOT EXISTS idx_detail_pengadaan_barang ON public.detail_pengadaan(id_barang);
 CREATE INDEX IF NOT EXISTS idx_barang_keluar_tanggal ON public.barang_keluar(tanggal DESC);
 CREATE INDEX IF NOT EXISTS idx_detail_keluar_header ON public.detail_barang_keluar(id_barang_keluar);
+CREATE INDEX IF NOT EXISTS idx_detail_keluar_barang ON public.detail_barang_keluar(id_barang);
 CREATE INDEX IF NOT EXISTS idx_log_mutasi_created ON public.log_mutasi_stok(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_log_mutasi_barang ON public.log_mutasi_stok(id_barang);
 CREATE INDEX IF NOT EXISTS idx_log_mutasi_jenis ON public.log_mutasi_stok(jenis_mutasi);
 
 -- ============================================================================
--- TRIGGER OTOMATIS: UPDATED_AT & PROFIL ADMIN BARU
+-- TRIGGER OTOMATIS UPDATED_AT (SECURITY INVOKER + SEARCH_PATH AMAN)
 -- ============================================================================
 CREATE OR REPLACE FUNCTION public.set_updated_at()
 RETURNS TRIGGER
 LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
 AS $$
 BEGIN
-  NEW.updated_at = NOW();
+  NEW.updated_at := NOW();
   RETURN NEW;
 END;
 $$;
@@ -132,134 +146,30 @@ CREATE TRIGGER trg_barang_updated_at
   FOR EACH ROW
   EXECUTE FUNCTION public.set_updated_at();
 
-DROP TRIGGER IF EXISTS trg_profiles_updated_at ON public.profiles;
-CREATE TRIGGER trg_profiles_updated_at
-  BEFORE UPDATE ON public.profiles
+DROP TRIGGER IF EXISTS trg_admin_users_updated_at ON public.admin_users;
+CREATE TRIGGER trg_admin_users_updated_at
+  BEFORE UPDATE ON public.admin_users
   FOR EACH ROW
   EXECUTE FUNCTION public.set_updated_at();
 
-CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-  INSERT INTO public.profiles (id, nama_lengkap, jabatan)
-  VALUES (
-    NEW.id,
-    COALESCE(NEW.raw_user_meta_data->>'nama_lengkap', split_part(NEW.email, '@', 1)),
-    COALESCE(NEW.raw_user_meta_data->>'jabatan', 'Pengelola Persediaan — BPS Kab. Klaten')
-  )
-  ON CONFLICT (id) DO NOTHING;
-  RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
-CREATE TRIGGER on_auth_user_created
-  AFTER INSERT ON auth.users
-  FOR EACH ROW
-  EXECUTE FUNCTION public.handle_new_user();
-
 -- ============================================================================
--- ROW LEVEL SECURITY (RLS KETAT — BLOKIR ANONIM, HANYA ADMIN TERAUTENTIKASI)
--- ============================================================================
-REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon;
-REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon;
-REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM anon;
-
--- Pastikan role authenticated memiliki izin tabel & sequence (kompatibel dengan
--- pengaturan default Supabase baru yang tidak otomatis memberi grant API)
-GRANT USAGE ON SCHEMA public TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
-
-ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.kategori_barang ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.supplier ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.barang ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.pengadaan ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.detail_pengadaan ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.barang_keluar ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.detail_barang_keluar ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.log_mutasi_stok ENABLE ROW LEVEL SECURITY;
-
--- Semua akun terdaftar (authenticated) adalah Admin Pengelola
-DROP POLICY IF EXISTS "profiles_authenticated" ON public.profiles;
-CREATE POLICY "profiles_authenticated" ON public.profiles
-  FOR ALL TO authenticated
-  USING (auth.uid() IS NOT NULL)
-  WITH CHECK (auth.uid() IS NOT NULL);
-
-DROP POLICY IF EXISTS "kategori_authenticated" ON public.kategori_barang;
-CREATE POLICY "kategori_authenticated" ON public.kategori_barang
-  FOR ALL TO authenticated
-  USING (auth.uid() IS NOT NULL)
-  WITH CHECK (auth.uid() IS NOT NULL);
-
-DROP POLICY IF EXISTS "supplier_authenticated" ON public.supplier;
-CREATE POLICY "supplier_authenticated" ON public.supplier
-  FOR ALL TO authenticated
-  USING (auth.uid() IS NOT NULL)
-  WITH CHECK (auth.uid() IS NOT NULL);
-
-DROP POLICY IF EXISTS "barang_authenticated" ON public.barang;
-CREATE POLICY "barang_authenticated" ON public.barang
-  FOR ALL TO authenticated
-  USING (auth.uid() IS NOT NULL)
-  WITH CHECK (auth.uid() IS NOT NULL);
-
-DROP POLICY IF EXISTS "pengadaan_authenticated" ON public.pengadaan;
-CREATE POLICY "pengadaan_authenticated" ON public.pengadaan
-  FOR ALL TO authenticated
-  USING (auth.uid() IS NOT NULL)
-  WITH CHECK (auth.uid() IS NOT NULL);
-
-DROP POLICY IF EXISTS "detail_pengadaan_authenticated" ON public.detail_pengadaan;
-CREATE POLICY "detail_pengadaan_authenticated" ON public.detail_pengadaan
-  FOR ALL TO authenticated
-  USING (auth.uid() IS NOT NULL)
-  WITH CHECK (auth.uid() IS NOT NULL);
-
-DROP POLICY IF EXISTS "barang_keluar_authenticated" ON public.barang_keluar;
-CREATE POLICY "barang_keluar_authenticated" ON public.barang_keluar
-  FOR ALL TO authenticated
-  USING (auth.uid() IS NOT NULL)
-  WITH CHECK (auth.uid() IS NOT NULL);
-
-DROP POLICY IF EXISTS "detail_barang_keluar_authenticated" ON public.detail_barang_keluar;
-CREATE POLICY "detail_barang_keluar_authenticated" ON public.detail_barang_keluar
-  FOR ALL TO authenticated
-  USING (auth.uid() IS NOT NULL)
-  WITH CHECK (auth.uid() IS NOT NULL);
-
--- Log mutasi bersifat append-only (hanya baca & tambah demi integritas riwayat)
-DROP POLICY IF EXISTS "log_mutasi_select_authenticated" ON public.log_mutasi_stok;
-CREATE POLICY "log_mutasi_select_authenticated" ON public.log_mutasi_stok
-  FOR SELECT TO authenticated
-  USING (auth.uid() IS NOT NULL);
-
-DROP POLICY IF EXISTS "log_mutasi_insert_authenticated" ON public.log_mutasi_stok;
-CREATE POLICY "log_mutasi_insert_authenticated" ON public.log_mutasi_stok
-  FOR INSERT TO authenticated
-  WITH CHECK (auth.uid() IS NOT NULL);
-
--- ============================================================================
--- FUNGSI RPC ATOMIK UNTUK BARANG MASUK, BARANG KELUAR, & PENYESUAIAN STOK
+-- FUNGSI TRANSAKSI ATOMIK (BARANG MASUK, BARANG KELUAR, & KOREKSI STOK)
+-- Berjalan penuh dalam 1 transaksi PostgreSQL dengan FOR UPDATE row locking.
 -- ============================================================================
 
--- A. RPC TRANSAKSI BARANG MASUK (PENGADAAN)
+-- A. TRANSAKSI BARANG MASUK (PENGADAAN)
 CREATE OR REPLACE FUNCTION public.create_pengadaan_transaksi(
   p_nomor_dokumen TEXT,
   p_tanggal DATE,
   p_id_supplier INT,
   p_catatan TEXT,
-  p_items JSONB
+  p_items JSONB,
+  p_actor_email TEXT DEFAULT NULL,
+  p_actor_nama TEXT DEFAULT 'Admin Persediaan'
 )
 RETURNS INT
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = public
 AS $$
 DECLARE
@@ -272,10 +182,6 @@ DECLARE
   v_stok_sesudah INT;
   v_nama_supplier TEXT;
 BEGIN
-  IF auth.uid() IS NULL THEN
-    RAISE EXCEPTION 'Silakan masuk terlebih dahulu untuk mencatat barang masuk.';
-  END IF;
-
   IF p_nomor_dokumen IS NULL OR BTRIM(p_nomor_dokumen) = '' THEN
     RAISE EXCEPTION 'Nomor dokumen wajib diisi.';
   END IF;
@@ -292,8 +198,14 @@ BEGIN
     RAISE EXCEPTION 'Supplier tidak ditemukan.';
   END IF;
 
-  INSERT INTO public.pengadaan (nomor_dokumen, tanggal, id_supplier, catatan, created_by)
-  VALUES (BTRIM(p_nomor_dokumen), COALESCE(p_tanggal, CURRENT_DATE), p_id_supplier, COALESCE(p_catatan, ''), auth.uid())
+  INSERT INTO public.pengadaan (nomor_dokumen, tanggal, id_supplier, catatan, created_by_email)
+  VALUES (
+    BTRIM(p_nomor_dokumen),
+    COALESCE(p_tanggal, CURRENT_DATE),
+    p_id_supplier,
+    COALESCE(p_catatan, ''),
+    p_actor_email
+  )
   RETURNING id INTO v_pengadaan_id;
 
   FOR v_item IN SELECT * FROM jsonb_array_elements(p_items)
@@ -330,7 +242,7 @@ BEGIN
 
     INSERT INTO public.log_mutasi_stok (
       id_barang, jenis_mutasi, jumlah_perubahan, stok_sebelum, stok_sesudah,
-      referensi_dokumen, alasan, created_by
+      referensi_dokumen, alasan, created_by_email, created_by_nama
     ) VALUES (
       v_id_barang,
       'masuk',
@@ -339,7 +251,8 @@ BEGIN
       v_stok_sesudah,
       BTRIM(p_nomor_dokumen),
       'Barang masuk dari ' || v_nama_supplier || CASE WHEN BTRIM(COALESCE(p_catatan, '')) <> '' THEN ' — ' || BTRIM(p_catatan) ELSE '' END,
-      auth.uid()
+      p_actor_email,
+      COALESCE(NULLIF(BTRIM(p_actor_nama), ''), 'Admin Persediaan')
     );
   END LOOP;
 
@@ -347,18 +260,20 @@ BEGIN
 END;
 $$;
 
--- B. RPC TRANSAKSI BARANG KELUAR (PEMAKAIAN)
+-- B. TRANSAKSI BARANG KELUAR (PEMAKAIAN UNIT)
 CREATE OR REPLACE FUNCTION public.create_barang_keluar_transaksi(
   p_nomor_dokumen TEXT,
   p_tanggal DATE,
   p_unit_penerima TEXT,
   p_nama_penerima TEXT,
   p_catatan TEXT,
-  p_items JSONB
+  p_items JSONB,
+  p_actor_email TEXT DEFAULT NULL,
+  p_actor_nama TEXT DEFAULT 'Admin Persediaan'
 )
 RETURNS INT
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = public
 AS $$
 DECLARE
@@ -370,10 +285,6 @@ DECLARE
   v_stok_sesudah INT;
   v_nama_barang TEXT;
 BEGIN
-  IF auth.uid() IS NULL THEN
-    RAISE EXCEPTION 'Silakan masuk terlebih dahulu untuk mencatat barang keluar.';
-  END IF;
-
   IF p_nomor_dokumen IS NULL OR BTRIM(p_nomor_dokumen) = '' THEN
     RAISE EXCEPTION 'Nomor bon barang keluar wajib diisi.';
   END IF;
@@ -386,14 +297,15 @@ BEGIN
     RAISE EXCEPTION 'Daftar barang keluar tidak boleh kosong.';
   END IF;
 
-  INSERT INTO public.barang_keluar (nomor_dokumen, tanggal, unit_penerima, nama_penerima, catatan, created_by)
-  VALUES (
+  INSERT INTO public.barang_keluar (
+    nomor_dokumen, tanggal, unit_penerima, nama_penerima, catatan, created_by_email
+  ) VALUES (
     BTRIM(p_nomor_dokumen),
     COALESCE(p_tanggal, CURRENT_DATE),
     BTRIM(p_unit_penerima),
     BTRIM(p_nama_penerima),
     COALESCE(p_catatan, ''),
-    auth.uid()
+    p_actor_email
   )
   RETURNING id INTO v_keluar_id;
 
@@ -430,7 +342,7 @@ BEGIN
 
     INSERT INTO public.log_mutasi_stok (
       id_barang, jenis_mutasi, jumlah_perubahan, stok_sebelum, stok_sesudah,
-      referensi_dokumen, alasan, created_by
+      referensi_dokumen, alasan, created_by_email, created_by_nama
     ) VALUES (
       v_id_barang,
       'keluar',
@@ -439,7 +351,8 @@ BEGIN
       v_stok_sesudah,
       BTRIM(p_nomor_dokumen),
       'Diambil oleh ' || BTRIM(p_unit_penerima) || ' — ' || BTRIM(p_nama_penerima) || CASE WHEN BTRIM(COALESCE(p_catatan, '')) <> '' THEN ' (' || BTRIM(p_catatan) || ')' ELSE '' END,
-      auth.uid()
+      p_actor_email,
+      COALESCE(NULLIF(BTRIM(p_actor_nama), ''), 'Admin Persediaan')
     );
   END LOOP;
 
@@ -447,17 +360,19 @@ BEGIN
 END;
 $$;
 
--- C. RPC PENYESUAIAN STOK MANUAL (STOCK OPNAME)
+-- C. KOREKSI STOK FISIK (STOCK OPNAME MANUAL)
 CREATE OR REPLACE FUNCTION public.create_stock_opname(
   p_id_barang INT,
   p_stok_baru INT,
   p_alasan TEXT,
   p_catatan TEXT DEFAULT '',
-  p_referensi TEXT DEFAULT NULL
+  p_referensi TEXT DEFAULT NULL,
+  p_actor_email TEXT DEFAULT NULL,
+  p_actor_nama TEXT DEFAULT 'Admin Persediaan'
 )
 RETURNS INT
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = public
 AS $$
 DECLARE
@@ -467,16 +382,12 @@ DECLARE
   v_ref TEXT;
   v_alasan_lengkap TEXT;
 BEGIN
-  IF auth.uid() IS NULL THEN
-    RAISE EXCEPTION 'Silakan masuk terlebih dahulu untuk melakukan penyesuaian stok.';
-  END IF;
-
   IF p_stok_baru IS NULL OR p_stok_baru < 0 THEN
     RAISE EXCEPTION 'Stok baru tidak boleh bernilai negatif.';
   END IF;
 
   IF p_alasan IS NULL OR BTRIM(p_alasan) = '' THEN
-    RAISE EXCEPTION 'Alasan penyesuaian stok wajib diisi.';
+    RAISE EXCEPTION 'Alasan koreksi stok wajib diisi.';
   END IF;
 
   SELECT stok_sekarang INTO v_stok_sebelum
@@ -509,7 +420,7 @@ BEGIN
 
   INSERT INTO public.log_mutasi_stok (
     id_barang, jenis_mutasi, jumlah_perubahan, stok_sebelum, stok_sesudah,
-    referensi_dokumen, alasan, created_by
+    referensi_dokumen, alasan, created_by_email, created_by_nama
   ) VALUES (
     p_id_barang,
     'penyesuaian_manual',
@@ -518,19 +429,11 @@ BEGIN
     p_stok_baru,
     v_ref,
     v_alasan_lengkap,
-    auth.uid()
+    p_actor_email,
+    COALESCE(NULLIF(BTRIM(p_actor_nama), ''), 'Admin Persediaan')
   )
   RETURNING id INTO v_log_id;
 
   RETURN v_log_id;
 END;
 $$;
-
-REVOKE ALL ON FUNCTION public.create_pengadaan_transaksi(TEXT, DATE, INT, TEXT, JSONB) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.create_pengadaan_transaksi(TEXT, DATE, INT, TEXT, JSONB) TO authenticated;
-
-REVOKE ALL ON FUNCTION public.create_barang_keluar_transaksi(TEXT, DATE, TEXT, TEXT, TEXT, JSONB) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.create_barang_keluar_transaksi(TEXT, DATE, TEXT, TEXT, TEXT, JSONB) TO authenticated;
-
-REVOKE ALL ON FUNCTION public.create_stock_opname(INT, INT, TEXT, TEXT, TEXT) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.create_stock_opname(INT, INT, TEXT, TEXT, TEXT) TO authenticated;

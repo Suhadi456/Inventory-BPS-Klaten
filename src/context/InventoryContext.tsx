@@ -10,7 +10,6 @@ import React, {
   useState,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   createBarang,
   createBarangKeluar,
@@ -45,7 +44,7 @@ const EMPTY_SNAPSHOT: InventorySnapshot = {
 };
 
 interface InventoryContextValue {
-  supabaseReady: boolean;
+  dbReady: boolean;
   profile: UserProfile | null;
   loadingAuth: boolean;
   loadingData: boolean;
@@ -76,10 +75,10 @@ const InventoryContext = createContext<InventoryContextValue | null>(null);
 
 export function InventoryProvider({
   children,
-  supabaseReady,
+  dbReady,
 }: {
   children: React.ReactNode;
-  supabaseReady: boolean;
+  dbReady: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -113,79 +112,36 @@ export function InventoryProvider({
 
     (async () => {
       try {
-        if (supabaseReady) {
-          const supabase = createSupabaseBrowserClient();
-          if (!supabase) throw new Error("Klien Supabase tidak dapat diinisialisasi.");
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (cancelled) return;
 
-          const {
-            data: { user },
-          } = await supabase.auth.getUser();
+        const json = (await res.json()) as {
+          authenticated?: boolean;
+          mode?: "neon" | "demo";
+          profile?: UserProfile | null;
+        };
 
-          if (cancelled) return;
-
-          if (!user) {
-            setProfile(null);
-            setLoadingAuth(false);
-            router.replace("/login");
-            return;
-          }
-
-          const [{ data: prof }, data] = await Promise.all([
-            supabase
-              .from("profiles")
-              .select("nama_lengkap, jabatan")
-              .eq("id", user.id)
-              .single(),
-            loadInventorySnapshot(false),
-          ]);
-
-          if (cancelled) return;
-
-          setProfile({
-            id: user.id,
-            email: user.email ?? "",
-            nama_lengkap:
-              prof?.nama_lengkap ||
-              (user.user_metadata?.nama_lengkap as string) ||
-              user.email?.split("@")[0] ||
-              "Admin Persediaan",
-            jabatan: prof?.jabatan || "Pengelola Persediaan — BPS Kab. Klaten",
-            isDemo: false,
-          });
-          setSnapshot(data);
-          initializedRef.current = true;
-        } else {
-          // Muat data lokal langsung secara paralel bersama verifikasi cookie demo
-          const [res, data] = await Promise.all([
-            fetch("/api/demo-auth", { cache: "no-store" }),
-            loadInventorySnapshot(true),
-          ]);
-
-          if (cancelled) return;
-
-          const json = (await res.json()) as {
-            authenticated?: boolean;
-            profile?: UserProfile | null;
-          };
-
-          if (!json.authenticated || !json.profile) {
-            setProfile(null);
-            setLoadingAuth(false);
-            router.replace("/login");
-            return;
-          }
-
-          setProfile(json.profile);
-          setSnapshot(data);
-          initializedRef.current = true;
+        if (!json.authenticated || !json.profile) {
+          setProfile(null);
+          setLoadingAuth(false);
+          router.replace("/login");
+          return;
         }
+
+        const isDemo = json.mode !== "neon" || json.profile.isDemo;
+        const data = await loadInventorySnapshot(isDemo);
+        if (cancelled) return;
+
+        setProfile(json.profile);
+        setSnapshot(data);
+        initializedRef.current = true;
       } catch (err) {
         if (!cancelled) {
           toast.error(
             "Gagal memuat data persediaan",
             err instanceof Error
               ? err.message
-              : "Periksa koneksi atau konfigurasi Supabase."
+              : "Periksa koneksi atau konfigurasi Neon PostgreSQL."
           );
         }
       } finally {
@@ -199,7 +155,7 @@ export function InventoryProvider({
     return () => {
       cancelled = true;
     };
-  }, [isLoginRoute, router, supabaseReady, toast]);
+  }, [isLoginRoute, router, toast]);
 
   const refreshData = useCallback(async () => {
     if (!profile) return;
@@ -219,16 +175,7 @@ export function InventoryProvider({
 
   const signOut = useCallback(async () => {
     try {
-      if (supabaseReady) {
-        const supabase = createSupabaseBrowserClient();
-        await supabase?.auth.signOut();
-      } else {
-        await fetch("/api/demo-auth", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "logout" }),
-        });
-      }
+      await fetch("/api/auth/logout", { method: "POST" });
       initializedRef.current = false;
       fetchingRef.current = false;
       setProfile(null);
@@ -239,14 +186,14 @@ export function InventoryProvider({
     } catch {
       toast.error("Gagal keluar", "Silakan coba lagi.");
     }
-  }, [router, supabaseReady, toast]);
+  }, [router, toast]);
 
   const resetDemoData = useCallback(() => {
-    if (supabaseReady) return;
+    if (dbReady) return;
     const fresh = resetDemoInventory();
     setSnapshot(fresh);
     toast.success("Data demo direset", "Seluruh data kembali ke kondisi awal.");
-  }, [supabaseReady, toast]);
+  }, [dbReady, toast]);
 
   const runMutation = useCallback(
     async (
@@ -329,7 +276,7 @@ export function InventoryProvider({
 
   const value = useMemo<InventoryContextValue>(
     () => ({
-      supabaseReady,
+      dbReady,
       profile,
       loadingAuth,
       loadingData,
@@ -340,7 +287,7 @@ export function InventoryProvider({
       actions,
     }),
     [
-      supabaseReady,
+      dbReady,
       profile,
       loadingAuth,
       loadingData,

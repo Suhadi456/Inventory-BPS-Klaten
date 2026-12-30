@@ -17,7 +17,7 @@ import type { KategoriBarang, Supplier } from "@/types/inventory";
 import Modal from "@/components/ui/Modal";
 
 export default function MasterPage() {
-  const { snapshot, profile, supabaseReady, actions, resetDemoData } =
+  const { snapshot, profile, dbReady, actions, resetDemoData } =
     useInventory();
 
   const [activeTab, setActiveTab] = useState<"kategori" | "supplier">("kategori");
@@ -105,12 +105,12 @@ export default function MasterPage() {
                 </span>
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                    supabaseReady
+                    dbReady
                       ? "bg-emerald-50 text-emerald-700"
                       : "bg-amber-50 text-amber-800"
                   }`}
                 >
-                  {supabaseReady ? "Supabase Live" : "Mode Demo Lokal"}
+                  {dbReady ? "Neon Live" : "Mode Demo Lokal"}
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
@@ -119,7 +119,7 @@ export default function MasterPage() {
             </div>
           </div>
 
-          {!supabaseReady && (
+          {!dbReady && (
             <button
               type="button"
               onClick={resetDemoData}

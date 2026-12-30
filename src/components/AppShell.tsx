@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -87,7 +88,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     profile,
     loadingAuth,
     loadingData,
-    supabaseReady,
+    dbReady,
     refreshData,
     signOut,
   } = useInventory();
@@ -151,10 +152,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-[#0F2942] text-white lg:flex">
         <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 shadow-xs">
-            <img
+            <Image
               src="/images/logo-bps.png"
               alt="Logo BPS"
+              width={32}
+              height={32}
               className="h-full w-full object-contain"
+              priority
             />
           </div>
           <div className="min-w-0">
@@ -169,18 +173,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div className="px-4 pt-3">
           <div
             className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${
-              supabaseReady
+              dbReady
                 ? "border-emerald-400/25 bg-emerald-500/10 text-emerald-200"
                 : "border-amber-400/25 bg-amber-500/10 text-amber-200"
             }`}
           >
             <span
               className={`h-2 w-2 shrink-0 rounded-full ${
-                supabaseReady ? "bg-emerald-400" : "bg-amber-400"
+                dbReady ? "bg-emerald-400" : "bg-amber-400"
               }`}
             />
             <span className="truncate font-medium">
-              {supabaseReady ? "Supabase Terhubung" : "Mode Demo Lokal"}
+              {dbReady ? "Neon Terhubung" : "Mode Demo Lokal"}
             </span>
           </div>
         </div>
@@ -223,9 +227,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white p-1">
-                  <img
+                  <Image
                     src="/images/logo-bps.png"
                     alt="Logo BPS"
+                    width={28}
+                    height={28}
                     className="h-full w-full object-contain"
                   />
                 </div>

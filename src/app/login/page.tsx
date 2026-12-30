@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -17,7 +18,6 @@ import {
   ShieldAlert,
   X,
 } from "lucide-react";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useInventory } from "@/context/InventoryContext";
 import { useToast } from "@/context/ToastContext";
 
@@ -83,7 +83,7 @@ function getInitials(label: string): string {
 
 export default function LoginPage() {
   const router = useRouter();
-  const { supabaseReady } = useInventory();
+  const { dbReady } = useInventory();
   const toast = useToast();
 
   const passwordInputRef = useRef<HTMLInputElement | null>(null);
@@ -150,21 +150,20 @@ export default function LoginPage() {
     targetPassword: string,
     shouldRemember: boolean
   ) => {
-    const supabase = createSupabaseBrowserClient();
-    if (!supabase) throw new Error("Konfigurasi Supabase belum aktif.");
-
     const cleanEmail = targetEmail.trim();
-    const { error } = await supabase.auth.signInWithPassword({
-      email: cleanEmail,
-      password: targetPassword,
+    const res = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: cleanEmail, password: targetPassword }),
     });
 
-    if (error) {
-      throw new Error(
-        error.message === "Invalid login credentials"
-          ? "Email atau kata sandi tidak sesuai."
-          : error.message
-      );
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      error?: string;
+    };
+
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || "Email atau kata sandi tidak sesuai.");
     }
 
     if (shouldRemember) {
@@ -176,14 +175,14 @@ export default function LoginPage() {
     router.refresh();
   };
 
-  const handleSupabaseLogin = async (e: React.FormEvent) => {
+  const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setInfoHint(null);
 
-    if (!supabaseReady) {
+    if (!dbReady) {
       setErrorMsg(
-        "Variabel Supabase (.env.local) belum diisi. Klik tombol Mode Demo Lokal di bawah untuk langsung mencoba aplikasi."
+        "Variabel DATABASE_URL Neon belum diisi. Klik tombol Mode Demo Lokal di bawah untuk langsung mencoba aplikasi."
       );
       return;
     }
@@ -208,7 +207,7 @@ export default function LoginPage() {
     setInfoHint(null);
     setEmail(account.email);
 
-    if (!supabaseReady) {
+    if (!dbReady) {
       return;
     }
 
@@ -261,7 +260,7 @@ export default function LoginPage() {
     setInfoHint(null);
     setDemoLoading(true);
     try {
-      const res = await fetch("/api/demo-auth", {
+      const res = await fetch("/api/auth/demo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "login" }),
@@ -293,10 +292,13 @@ export default function LoginPage() {
       <section className="login-heritage-panel relative flex flex-col justify-between px-6 py-10 text-white sm:px-10 lg:col-span-5 lg:px-12 lg:py-12">
         <div className="flex items-center gap-3.5">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white p-2 shadow-sm">
-            <img
+            <Image
               src="/images/logo-bps.png"
               alt="Logo Badan Pusat Statistik"
+              width={40}
+              height={40}
               className="h-full w-full object-contain"
+              priority
             />
           </div>
           <div>
@@ -377,7 +379,7 @@ export default function LoginPage() {
           </div>
 
           {/* Kartu Akun Tersimpan (Muncul Otomatis Setelah Pernah Login) */}
-          {supabaseReady && savedAccounts.length > 0 && (
+          {dbReady && savedAccounts.length > 0 && (
             <div className="mb-5 space-y-2">
               <p className="text-xs font-semibold text-slate-600">
                 Akun tersimpan di perangkat ini
@@ -466,7 +468,7 @@ export default function LoginPage() {
           )}
 
           <form
-            onSubmit={handleSupabaseLogin}
+            onSubmit={handleAdminLogin}
             autoComplete="on"
             className="space-y-4"
           >
@@ -546,7 +548,7 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              disabled={submitting || !supabaseReady}
+              disabled={submitting || !dbReady}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#005BAA] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#004889] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? "Memverifikasi..." : "Masuk"}
@@ -554,17 +556,17 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {!supabaseReady && (
+          {!dbReady && (
             <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50/70 p-4">
               <div className="mb-3 flex items-start gap-2.5">
                 <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-amber-500" />
                 <div>
                   <p className="text-xs font-bold text-amber-950">
-                    Koneksi Supabase belum diaktifkan
+                    Koneksi Neon PostgreSQL belum diaktifkan
                   </p>
                   <p className="mt-0.5 text-xs leading-relaxed text-amber-900/80">
                     Langsung coba seluruh fitur aplikasi menggunakan data contoh
-                    lokal sebelum menghubungkan ke Supabase.
+                    lokal sebelum menghubungkan ke Neon.
                   </p>
                 </div>
               </div>
