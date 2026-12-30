@@ -120,6 +120,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <Link
             key={item.href}
             href={item.href}
+            prefetch={true}
             onClick={onNavigate}
             className={`group relative flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
               active
@@ -361,6 +362,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               key={item.href}
               href={item.href}
+              prefetch={true}
               className={`flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[11px] font-medium ${
                 active ? "text-[#005BAA]" : "text-slate-500"
               }`}

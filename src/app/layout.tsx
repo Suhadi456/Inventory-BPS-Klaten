@@ -5,8 +5,6 @@ import { ToastProvider } from "@/context/ToastContext";
 import { InventoryProvider } from "@/context/InventoryContext";
 import AppShell from "@/components/AppShell";
 
-export const dynamic = "force-dynamic";
-
 export const metadata: Metadata = {
   title: {
     default: "Sistem Pencatatan Persediaan — BPS Kabupaten Klaten",

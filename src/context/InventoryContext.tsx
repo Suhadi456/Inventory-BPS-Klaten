@@ -75,7 +75,7 @@ const InventoryContext = createContext<InventoryContextValue | null>(null);
 
 export function InventoryProvider({
   children,
-  dbReady,
+  dbReady: initialDbReady,
 }: {
   children: React.ReactNode;
   dbReady: boolean;
@@ -84,6 +84,7 @@ export function InventoryProvider({
   const router = useRouter();
   const toast = useToast();
 
+  const [dbReady, setDbReady] = useState(initialDbReady);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [loadingData, setLoadingData] = useState(false);
@@ -94,6 +95,22 @@ export function InventoryProvider({
   const fetchingRef = useRef(false);
 
   const isLoginRoute = pathname === "/login";
+
+  useEffect(() => {
+    if (!isLoginRoute) return;
+    let cancelled = false;
+    fetch("/api/auth/status", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { dbReady?: boolean } | null) => {
+        if (!cancelled && json && typeof json.dbReady === "boolean") {
+          setDbReady(json.dbReady);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoginRoute]);
 
   useEffect(() => {
     if (isLoginRoute) {
@@ -129,6 +146,7 @@ export function InventoryProvider({
         }
 
         const isDemo = json.mode !== "neon" || json.profile.isDemo;
+        setDbReady(json.mode === "neon");
         const data = await loadInventorySnapshot(isDemo);
         if (cancelled) return;
 
