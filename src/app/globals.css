@@ -47,6 +47,12 @@ body {
   }
 }
 
+/* Seluruh judul kolom header tabel rata tengah secara seragam */
+table thead th {
+  text-align: center;
+  vertical-align: middle;
+}
+
 /* Sentuhan halus motif batik/gunungan Klaten khusus panel samping halaman /login */
 .login-heritage-panel {
   background-color: #0f2942;

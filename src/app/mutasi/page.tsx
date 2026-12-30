@@ -156,7 +156,10 @@ export default function MutasiPage() {
       {/* Riwayat Mutasi — Kartu Mobile & Tabel Desktop */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div className="border-b border-slate-200 px-4 py-3.5 text-xs font-medium text-slate-500 sm:px-5">
-          Menampilkan <strong className="text-slate-900">{filteredLogs.length}</strong>{" "}
+          Menampilkan
+          <strong className="mx-1.5 font-bold text-slate-900 tabular-nums">
+            {filteredLogs.length}
+          </strong>
           catatan mutasi stok kronologis (terbaru di atas)
         </div>
 
