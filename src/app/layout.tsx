@@ -14,6 +14,14 @@ export const metadata: Metadata = {
   },
   description:
     "Aplikasi internal pencatatan persediaan, barang masuk, barang keluar, koreksi stok, dan pelaporan BPS Kabupaten Klaten.",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.png", type: "image/png", sizes: "256x256" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: "/apple-icon.png",
+  },
   robots: {
     index: false,
     follow: false,
