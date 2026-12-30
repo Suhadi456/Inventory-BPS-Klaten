@@ -170,25 +170,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {/* Status Koneksi */}
-        <div className="px-4 pt-3">
-          <div
-            className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${
-              dbReady
-                ? "border-emerald-400/25 bg-emerald-500/10 text-emerald-200"
-                : "border-amber-400/25 bg-amber-500/10 text-amber-200"
-            }`}
-          >
-            <span
-              className={`h-2 w-2 shrink-0 rounded-full ${
-                dbReady ? "bg-emerald-400" : "bg-amber-400"
-              }`}
-            />
-            <span className="truncate font-medium">
-              {dbReady ? "Neon Terhubung" : "Mode Demo Lokal"}
-            </span>
+        {/* Penanda hanya tampil bila sedang dalam Mode Demo Lokal */}
+        {!dbReady && (
+          <div className="px-4 pt-3">
+            <div className="flex items-center gap-2 rounded-lg border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-amber-400" />
+              <span className="truncate font-medium">Mode Demo Lokal</span>
+            </div>
           </div>
-        </div>
+        )}
 
         {renderNavLinks()}
 

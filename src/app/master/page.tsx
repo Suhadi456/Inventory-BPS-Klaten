@@ -103,15 +103,11 @@ export default function MasterPage() {
                 <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-[#005BAA]">
                   Admin
                 </span>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                    dbReady
-                      ? "bg-emerald-50 text-emerald-700"
-                      : "bg-amber-50 text-amber-800"
-                  }`}
-                >
-                  {dbReady ? "Neon Live" : "Mode Demo Lokal"}
-                </span>
+                {!dbReady && (
+                  <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                    Mode Demo Lokal
+                  </span>
+                )}
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
                 {profile?.jabatan} • {profile?.email}
